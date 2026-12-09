@@ -565,7 +565,8 @@ class BlingHirePage:
                 pass
 
             # Allow webcam stream to stabilize on an actual frame before capture
-            self.pause(f"warming camera before selfie attempt {attempt}/{max_attempts}")
+            warmup_s = max(0.6, self.step_wait_seconds)
+            self.pause(f"warming camera before selfie attempt {attempt}/{max_attempts}", seconds=warmup_s)
             LOGGER.info("Capturing AI Interview selfie (attempt %d/%d)", attempt, max_attempts)
             take_photo_btn.click()
 

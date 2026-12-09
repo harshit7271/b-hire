@@ -141,11 +141,12 @@ class DemoRunManager:
         self,
         *,
         headed: bool | None = None,
-        step_wait: float = 1.5,
+        step_wait: float | None = None,
         reset_on_completion: bool = False,
     ) -> tuple[bool, str]:
         """Start the E2E suite in a background thread if no run is active."""
         effective_headed = (not self.hosted) if headed is None else (headed and not self.hosted)
+        effective_wait = (0.0 if self.hosted else 1.5) if step_wait is None else step_wait
         with self._lock:
             if self.status == "running":
                 return False, "A demo check is already running. Please wait for it to finish."
@@ -165,7 +166,7 @@ class DemoRunManager:
             target=self._execute_pytest,
             kwargs={
                 "headed": effective_headed,
-                "step_wait": step_wait,
+                "step_wait": effective_wait,
                 "reset_on_completion": reset_on_completion,
             },
             daemon=True,
@@ -267,6 +268,8 @@ class DemoRunManager:
         env["RESET_ON_COMPLETION"] = "true" if reset_on_completion else "false"
         if self.hosted:
             env.setdefault("USE_FAKE_CAMERA", "true")
+            env.setdefault("STAGE_WAIT_SECONDS", "0")
+            env.setdefault("ENABLE_TRACE", "false")
 
         try:
             proc = subprocess.Popen(
@@ -470,7 +473,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       const payload = {
         pin: document.getElementById('pinInput').value || '',
         headed: isHosted ? false : document.getElementById('headedChk').checked,
-        step_wait: 1.5
+        step_wait: isHosted ? 0 : 1.5
       };
       const res = await fetch('/api/run', {
         method: 'POST',
@@ -645,9 +648,10 @@ class DemoRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/run":
+            raw_wait = body.get("step_wait")
             started, msg = self.manager.start_run(
                 headed=body.get("headed"),
-                step_wait=float(body.get("step_wait", 1.5)),
+                step_wait=None if raw_wait is None else float(raw_wait),
                 reset_on_completion=bool(body.get("reset_on_completion", False)),
             )
             status = HTTPStatus.ACCEPTED if started else HTTPStatus.CONFLICT

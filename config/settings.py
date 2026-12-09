@@ -33,6 +33,7 @@ class AppConfig:
     use_fake_camera: bool = False
     fake_video_capture_path: Path | None = None
     selfie_max_attempts: int = 5
+    enable_trace: bool = True
     reset_after_login: bool = True
     reset_on_completion: bool = False
     confirm_logout: bool = False
@@ -146,6 +147,7 @@ def load_config(step_wait_override: float | None = None) -> AppConfig:
     else:
         fake_video_capture_path = None
     selfie_max_attempts = int(os.getenv("SELFIE_MAX_ATTEMPTS", "5"))
+    enable_trace = _parse_bool(os.getenv("ENABLE_TRACE"), default=True)
 
     return AppConfig(
         base_url=base_url,
@@ -158,6 +160,7 @@ def load_config(step_wait_override: float | None = None) -> AppConfig:
         use_fake_camera=use_fake_camera,
         fake_video_capture_path=fake_video_capture_path,
         selfie_max_attempts=selfie_max_attempts,
+        enable_trace=enable_trace,
         reset_after_login=_parse_bool(os.getenv("RESET_AFTER_LOGIN"), default=True),
         reset_on_completion=_parse_bool(os.getenv("RESET_ON_COMPLETION"), default=False),
         confirm_logout=_parse_bool(os.getenv("CONFIRM_LOGOUT"), default=False),
