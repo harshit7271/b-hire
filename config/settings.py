@@ -54,7 +54,7 @@ class CandidateProfile:
     country: str = "united-states"
     first_name: str = "Harshit"
     last_name: str = "Singh"
-    phone: str = "9140617106"
+    phone: str = "4158901234"
     job_type: str = "customer-care"
     referral_source: str = "billboard"
 
