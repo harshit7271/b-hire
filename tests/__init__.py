@@ -1,0 +1,1 @@
+"""BlingHire automated test suite."""

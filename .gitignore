@@ -1,0 +1,18 @@
+# Environment & secrets
+.env
+recorded_flow.py
+
+# Local reference screenshots
+documents/
+
+# Python / pytest caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Test execution outputs
+artifacts/
+test-results/
+playwright-report/

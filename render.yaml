@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: blinghire-demo-check
+    runtime: docker
+    healthCheckPath: /healthz
+    envVars:
+      - key: HOSTED_MODE
+        value: "true"
+      - key: USE_FAKE_CAMERA
+        value: "true"
+      - key: RESET_AFTER_LOGIN
+        value: "true"
+      - key: BLINGHIRE_EMAIL
+        sync: false
+      - key: BLINGHIRE_PASSWORD
+        sync: false
+      - key: DEMO_ACCESS_PIN
+        sync: false
