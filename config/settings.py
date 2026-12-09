@@ -26,8 +26,8 @@ class AppConfig:
     base_url: str
     email: str
     password: str
-    step_wait_seconds: float = 2.0
-    stage_wait_seconds: float = 3.0
+    step_wait_seconds: float = 0.5
+    stage_wait_seconds: float = 1.0
     action_timeout_ms: int = 30_000
     transition_timeout_ms: int = 60_000
     use_fake_camera: bool = False
@@ -133,9 +133,9 @@ def load_config(step_wait_override: float | None = None) -> AppConfig:
     step_wait = (
         step_wait_override
         if step_wait_override is not None
-        else float(os.getenv("STEP_WAIT_SECONDS", "2.0"))
+        else float(os.getenv("STEP_WAIT_SECONDS", "0.5"))
     )
-    stage_wait = float(os.getenv("STAGE_WAIT_SECONDS", "3.0"))
+    stage_wait = float(os.getenv("STAGE_WAIT_SECONDS", "1.0"))
     action_timeout_ms = int(os.getenv("ACTION_TIMEOUT_MS", "30000"))
     transition_timeout_ms = int(os.getenv("TRANSITION_TIMEOUT_MS", "60000"))
     use_fake_camera = _parse_bool(os.getenv("USE_FAKE_CAMERA"), default=False)

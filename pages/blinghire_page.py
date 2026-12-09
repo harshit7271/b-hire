@@ -39,8 +39,8 @@ class BlingHirePage:
     def __init__(
         self,
         page: Page,
-        step_wait_seconds: float = 2.0,
-        stage_wait_seconds: float = 3.0,
+        step_wait_seconds: float = 0.5,
+        stage_wait_seconds: float = 1.0,
         transition_timeout_ms: int = 60_000,
     ) -> None:
         self.page = page
@@ -81,7 +81,7 @@ class BlingHirePage:
         predicate: Callable[[], bool],
         *,
         timeout_ms: int | None = None,
-        poll_ms: int = 200,
+        poll_ms: int = 100,
     ) -> None:
         """Poll a condition cleanly via Playwright's event loop until satisfied or timed out."""
         limit_ms = self.transition_timeout_ms if timeout_ms is None else timeout_ms
@@ -128,6 +128,7 @@ class BlingHirePage:
         attached_only: bool = False,
         detect_repeated_step: bool = False,
         is_stage_transition: bool = False,
+        pause_after: bool = True,
         root: Page | FrameLocator | None = None,
         next_scope_locator: Locator | None = None,
     ) -> None:
@@ -166,10 +167,11 @@ class BlingHirePage:
             button.click()
 
         self._wait_locator_ready(next_locator, attached_only=attached_only)
-        if is_stage_transition:
-            self.stage_pause(f"after '{button_name}' transitioned")
-        else:
-            self.pause(f"after '{button_name}' transitioned")
+        if pause_after:
+            if is_stage_transition:
+                self.stage_pause(f"after '{button_name}' transitioned")
+            else:
+                self.pause(f"after '{button_name}' transitioned")
 
     def _click_and_wait_for_condition(
         self,
@@ -209,7 +211,6 @@ class BlingHirePage:
         target.scroll_into_view_if_needed()
         target.fill(value)
         expect(target).to_have_value(value)
-        self.pause(f"after filling '{name}'")
 
     def _select_by_id_suffix(self, id_suffix: str, option_value: str) -> None:
         select_el = self.page.locator(f'[id$="{id_suffix}"]').last
@@ -217,14 +218,12 @@ class BlingHirePage:
         select_el.scroll_into_view_if_needed()
         select_el.select_option(option_value)
         expect(select_el).to_have_value(option_value)
-        self.pause(f"after selecting '{option_value}' on '{id_suffix}'")
 
     def _upload_by_id_suffix(self, id_suffix: str, file_path: Path) -> None:
         assert file_path.exists(), f"Missing upload test asset: {file_path}"
         file_input = self.page.locator(f'[id$="{id_suffix}"]').last
         expect(file_input).to_be_attached(timeout=self.transition_timeout_ms)
         file_input.set_input_files(str(file_path))
-        self.pause(f"after uploading '{file_path.name}' to '{id_suffix}'")
 
     def _upload_choose_file_last(self, file_path: Path) -> None:
         assert file_path.exists(), f"Missing upload test asset: {file_path}"
@@ -232,7 +231,6 @@ class BlingHirePage:
         self._wait_locator_ready(choose_btn)
         choose_btn.scroll_into_view_if_needed()
         choose_btn.set_input_files(str(file_path))
-        self.pause(f"after uploading '{file_path.name}' via Choose File")
 
     def _upload_three_document_stage(
         self,
@@ -279,6 +277,7 @@ class BlingHirePage:
                 use_last=True,
                 detect_repeated_step=False,
                 is_stage_transition=False,
+                pause_after=False,
             )
             self._click_and_wait_for_locator(
                 "Next",
@@ -308,7 +307,6 @@ class BlingHirePage:
         LOGGER.info("Step 1: Signing in at %s", login_url)
         self.page.goto(login_url, wait_until="domcontentloaded")
         self._wait_locator_ready(self.page.get_by_role("textbox", name="Email", exact=True))
-        self.pause("after loading login page")
 
         self._fill_textbox("Email", email, exact=True, use_last=False)
         self._fill_textbox("Password", password, exact=True, use_last=False)
@@ -407,6 +405,7 @@ class BlingHirePage:
             answers.language,
             next_btn_collection.last,
             use_last=True,
+            pause_after=False,
         )
 
         exp1_collection = self.page.get_by_role("button", name=answers.experience_years_1)
@@ -565,7 +564,7 @@ class BlingHirePage:
                 pass
 
             # Allow webcam stream to stabilize on an actual frame before capture
-            warmup_s = max(0.6, self.step_wait_seconds)
+            warmup_s = max(2.0, self.step_wait_seconds) if self.step_wait_seconds > 0 else 0.6
             self.pause(f"warming camera before selfie attempt {attempt}/{max_attempts}", seconds=warmup_s)
             LOGGER.info("Capturing AI Interview selfie (attempt %d/%d)", attempt, max_attempts)
             take_photo_btn.click()
@@ -600,7 +599,8 @@ class BlingHirePage:
 
             if state["outcome"] == "passed":
                 LOGGER.info("Selfie validation passed on attempt %d", attempt)
-                self.pause("after selfie validation passed")
+                ai_pause = max(2.0, self.step_wait_seconds) if self.step_wait_seconds > 0 else 0.0
+                self.pause("after selfie validation passed", seconds=ai_pause)
                 return
 
             err_msg = ""
@@ -639,12 +639,16 @@ class BlingHirePage:
         """Run AI Interview iframe steps sequentially and wait for interview scheduling."""
         LOGGER.info("Step 7: Completing AI Interview inside iframe")
         ai_frame = self.page.frame_locator(self.AI_INTERVIEW_IFRAME)
+        ai_step_wait = max(2.0, self.step_wait_seconds) if self.step_wait_seconds > 0 else 0.0
+        ai_stage_wait = max(3.0, self.stage_wait_seconds) if self.stage_wait_seconds > 0 else 0.0
 
         self._click_and_wait_for_locator(
             "Start Interview",
             ai_frame.get_by_role("button", name="Take Photo"),
             is_stage_transition=True,
+            pause_after=False,
         )
+        self.pause("after opening AI Interview frame", seconds=ai_stage_wait)
 
         self._capture_verified_selfie(ai_frame, max_attempts=selfie_max_attempts)
 
@@ -653,7 +657,9 @@ class BlingHirePage:
             ai_frame.get_by_role("button", name="Start Interview →"),
             use_last=False,
             root=ai_frame,
+            pause_after=False,
         )
+        self.pause("before starting AI Interview session", seconds=ai_step_wait)
 
         # Start Interview inside iframe -> wait until button disappears (session started) before finishing
         start_inner_btn = ai_frame.get_by_role("button", name="Start Interview →")
@@ -664,13 +670,15 @@ class BlingHirePage:
         start_inner_btn.click()
         expect(start_inner_btn).to_be_hidden(timeout=self.transition_timeout_ms)
         self._wait_locator_ready(done_btn)
-        self.stage_pause("after AI Interview session started")
+        self.pause("after AI Interview session started", seconds=ai_stage_wait)
 
         self._click_and_wait_for_locator(
             "I am done with the interview",
             self.page.get_by_role("button", name="Schedule interview").last,
             is_stage_transition=True,
+            pause_after=False,
         )
+        self.pause("after finishing AI Interview", seconds=ai_stage_wait)
 
     def schedule_interview(self) -> None:
         """Schedule the follow-up interview and wait until Offer Letter details load."""
