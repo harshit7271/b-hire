@@ -963,6 +963,10 @@ class BlingHirePage:
         self._click_and_wait_for_locator("Menu", action_btn, exact=True)
 
         prev_snapshot = self._active_view_snapshot()
+        yes_btn = self.page.get_by_role("button", name="Yes", exact=True).last
+        downstream_forms = self.page.locator(self.DOWNSTREAM_FORM_SELECTOR)
+        had_downstream = downstream_forms.count() > 0
+        was_already_initial = (not had_downstream) and yes_btn.is_visible()
         dialog_handled = {"done": False}
 
         def handle_dialog(dialog: Dialog) -> None:
@@ -993,19 +997,14 @@ class BlingHirePage:
                 timeout=self.transition_timeout_ms,
             )
         elif accept_dialog and action_name == "Reset":
-            yes_btn = self.page.get_by_role("button", name="Yes", exact=True).last
-            downstream_forms = self.page.locator(self.DOWNSTREAM_FORM_SELECTOR)
-            was_already_initial = downstream_forms.count() == 0 and yes_btn.is_visible()
-
             if not was_already_initial:
                 def reset_completed() -> bool:
                     try:
-                        return (
-                            downstream_forms.count() == 0
-                            and self._active_view_snapshot() != prev_snapshot
-                            and yes_btn.is_visible()
-                            and yes_btn.is_enabled()
-                        )
+                        if downstream_forms.count() > 0:
+                            return False
+                        if not (yes_btn.is_visible() and yes_btn.is_enabled()):
+                            return False
+                        return had_downstream or self._active_view_snapshot() != prev_snapshot
                     except Exception:
                         return False
 
