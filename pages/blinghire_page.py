@@ -220,18 +220,54 @@ class BlingHirePage:
         select_el.select_option(option_value)
         expect(select_el).to_have_value(option_value)
 
+    def _wait_for_chatbot_settle(
+        self,
+        *,
+        quiet_ms: int = 1600,
+        max_wait_ms: int = 5000,
+    ) -> None:
+        """Wait until any double-emitted/typing chatbot cards finish rendering."""
+        cards = self.page.locator(self.MSG_CARD_SELECTOR)
+        last_signature: tuple[int, str] | None = None
+        stable_since = time.monotonic()
+        deadline = time.monotonic() + (max_wait_ms / 1000.0)
+
+        while time.monotonic() < deadline:
+            try:
+                count = cards.count()
+                last_id = cards.last.get_attribute("id") or "" if count > 0 else ""
+                sig = (count, last_id)
+            except Exception:
+                sig = (-1, "")
+
+            if sig != last_signature:
+                last_signature = sig
+                stable_since = time.monotonic()
+            elif (time.monotonic() - stable_since) * 1000.0 >= quiet_ms:
+                return
+
+            self.page.wait_for_timeout(150)
+
     def _upload_by_id_suffix(self, id_suffix: str, file_path: Path) -> None:
         assert file_path.exists(), f"Missing upload test asset: {file_path}"
         file_input = self.page.locator(f'[id$="{id_suffix}"]').last
         expect(file_input).to_be_attached(timeout=self.transition_timeout_ms)
+        prev_name_count = self.page.get_by_text(file_path.name).count()
         file_input.set_input_files(str(file_path))
+        expect(self.page.get_by_text(file_path.name).nth(prev_name_count)).to_be_visible(
+            timeout=10_000
+        )
 
     def _upload_choose_file_last(self, file_path: Path) -> None:
         assert file_path.exists(), f"Missing upload test asset: {file_path}"
         choose_btn = self.page.get_by_role("button", name="Choose File").last
         self._wait_locator_ready(choose_btn)
         choose_btn.scroll_into_view_if_needed()
+        prev_name_count = self.page.get_by_text(file_path.name).count()
         choose_btn.set_input_files(str(file_path))
+        expect(self.page.get_by_text(file_path.name).nth(prev_name_count)).to_be_visible(
+            timeout=10_000
+        )
 
     def _upload_three_document_stage(
         self,
@@ -247,6 +283,7 @@ class BlingHirePage:
     ) -> None:
         """Upload 3 files for a stage, click Submit, and wait for the next stage."""
         LOGGER.info("Uploading documents for stage: %s", stage_name)
+        self._wait_for_chatbot_settle()
         self._upload_by_id_suffix(first_suffix, first_file)
         self._upload_by_id_suffix(second_suffix, second_file)
         self._upload_choose_file_last(third_file)
@@ -829,17 +866,32 @@ class BlingHirePage:
             "Workday",
             first_bg_input,
             attached_only=True,
+            pause_after=False,
         )
+        # Wait for any duplicate chatbot card / typing animation to finish before uploading
+        self._wait_for_chatbot_settle()
 
-        self._upload_by_id_suffix(
-            "-background-check-upload-previous-employment-certificate-file",
-            assets.employment_cert_docx,
-        )
-        self._upload_by_id_suffix(
-            "-background-check-upload-education-diploma-file",
-            assets.diploma_pdf,
-        )
-        self._upload_choose_file_last(assets.id_image_png)
+        def upload_bg_fields() -> None:
+            self._upload_by_id_suffix(
+                "-background-check-upload-previous-employment-certificate-file",
+                assets.employment_cert_docx,
+            )
+            self._upload_by_id_suffix(
+                "-background-check-upload-education-diploma-file",
+                assets.diploma_pdf,
+            )
+            proof_input = self.page.locator(
+                '[id$="-background-check-upload-proof-of-address-file"]'
+            ).last
+            if proof_input.count() > 0:
+                self._upload_by_id_suffix(
+                    "-background-check-upload-proof-of-address-file",
+                    assets.id_image_png,
+                )
+            else:
+                self._upload_choose_file_last(assets.id_image_png)
+
+        upload_bg_fields()
 
         if verify_faq_modal:
             close_modal_btn = self.page.get_by_role("button", name="Close modal").last
@@ -850,6 +902,10 @@ class BlingHirePage:
                 lambda: expect(close_modal_btn).to_be_hidden(timeout=self.transition_timeout_ms),
                 is_stage_transition=False,
             )
+            # If the UI re-rendered a fresh BG upload card after FAQ, fill it before Submit
+            if first_bg_input.count() > 0:
+                LOGGER.info("Detected un-uploaded BG check inputs after FAQ; re-uploading")
+                upload_bg_fields()
 
         next_stage_input = self.page.locator('[id$="-new-orientation-upload-resume-file"]').last
         self._click_and_wait_for_locator(
@@ -893,6 +949,7 @@ class BlingHirePage:
     def submit_production_skill_training(self, assets: UploadAssets) -> None:
         """Upload Production Skill Training document and verify menu readiness."""
         LOGGER.info("Step 13: Uploading Production Skill Training document")
+        self._wait_for_chatbot_settle()
         self._upload_by_id_suffix(
             "-production-skill-training-upload-Resume-file",
             assets.photo_jpeg,
