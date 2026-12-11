@@ -45,10 +45,11 @@ STAGE_PATTERNS: list[tuple[str, str]] = [
     (r"Step 7:", "8. AI Interview & Selfie Check"),
     (r"Step 8:", "9. Schedule Interview"),
     (r"Step 9:", "10. Offer Letter Details"),
-    (r"Step 10:", "11. Workday Background Check"),
-    (r"Uploading documents for stage: New Orientation", "12. New Orientation Docs"),
-    (r"Uploading documents for stage: Onboarding Experience", "13. Onboarding Experience Docs"),
-    (r"Step 13:", "14. Production Skill Training"),
+    (r"Step 9b:", "11. Review & Accept Offer Letter"),
+    (r"Step 10:", "12. Workday Background Check"),
+    (r"Uploading documents for stage: New Orientation", "13. New Orientation Docs"),
+    (r"Uploading documents for stage: Onboarding Experience", "14. Onboarding Experience Docs"),
+    (r"Step 13:", "15. Production Skill Training"),
 ]
 
 STAGE_LABELS: list[str] = [label for _, label in STAGE_PATTERNS]
@@ -308,7 +309,7 @@ class DemoRunManager:
                 if self.current_stage in STAGE_LABELS and self.current_stage not in self.completed_stages:
                     self.completed_stages.append(self.current_stage)
                 self.status = "passed"
-                self.current_stage = "All 14 demo steps passed!"
+                self.current_stage = f"All {len(STAGE_LABELS)} demo steps passed!"
             else:
                 self.status = "failed"
                 self.failed_stage = (
@@ -537,7 +538,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 
         if (data.status === 'idle') {
           title.textContent = 'Ready to test';
-          meta.textContent = 'Click "Run Demo Check" to test all 14 stages.';
+          meta.textContent = `Click "Run Demo Check" to test all ${data.total_stages} stages.`;
         } else if (data.status === 'running') {
           title.textContent = 'Check in progress...';
           meta.textContent = `Currently on: ${data.current_stage}`;

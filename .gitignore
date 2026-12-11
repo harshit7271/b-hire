@@ -1,6 +1,7 @@
 # Environment & secrets
 .env
 recorded_flow.py
+recorded_offer_letter*.py
 
 # Local reference screenshots
 documents/

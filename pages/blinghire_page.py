@@ -11,6 +11,7 @@ from playwright.sync_api import Dialog, FrameLocator, Locator, Page, expect
 from config.settings import (
     CandidateProfile,
     OfferAddress,
+    OfferReviewDetails,
     PreScreeningData,
     UploadAssets,
 )
@@ -694,7 +695,7 @@ class BlingHirePage:
         )
 
     def submit_offer_letter_details(self, address: OfferAddress) -> None:
-        """Submit Offer Letter address and wait until Workday button appears."""
+        """Submit Offer Letter address and wait until Review Offer Letter appears."""
         LOGGER.info("Step 9: Submitting Offer Letter details")
         self._fill_textbox("Enter address 1", address.address_line_1)
         self._fill_textbox("Enter address 2", address.address_line_2)
@@ -704,8 +705,112 @@ class BlingHirePage:
 
         self._click_and_wait_for_locator(
             "Submit",
-            self.page.get_by_role("button", name="Workday").last,
+            self.page.get_by_role("button", name="Review Offer Letter").last,
             exact=True,
+            is_stage_transition=True,
+        )
+
+    def _select_today_in_calendar(self) -> None:
+        """Open the date picker and dynamically select today's date in the browser timezone."""
+        today_info = self.page.evaluate(
+            """() => {
+                const d = new Date();
+                const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
+                const month = d.toLocaleDateString('en-US', { month: 'long' });
+                const day = d.getDate();
+                const mod100 = day % 100;
+                const suffix = (mod100 >= 11 && mod100 <= 13)
+                    ? 'th'
+                    : ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] || 'th');
+                return { weekday, month, day, suffix, year: d.getFullYear() };
+            }"""
+        )
+        day_pattern = re.compile(
+            rf"{today_info['weekday']},\s+{today_info['month']}\s+{today_info['day']}{today_info['suffix']}",
+            re.I,
+        )
+
+        pick_date_btn = self.page.get_by_role("button", name="Pick date").last
+        self._wait_locator_ready(pick_date_btn)
+        pick_date_btn.scroll_into_view_if_needed()
+        pick_date_btn.click()
+
+        day_btn = self.page.get_by_role("button", name=day_pattern).last
+        fallback_today = self.page.locator(
+            '[aria-current="date"], [data-today="true"] button, button[data-today="true"]'
+        ).last
+
+        self._wait_until(
+            f"calendar day button for {today_info['weekday']}, {today_info['month']} {today_info['day']}{today_info['suffix']}",
+            lambda: (
+                (day_btn.count() > 0 and day_btn.is_visible() and day_btn.is_enabled())
+                or (fallback_today.count() > 0 and fallback_today.is_visible() and fallback_today.is_enabled())
+            ),
+        )
+
+        target_day = day_btn if (day_btn.count() > 0 and day_btn.is_visible()) else fallback_today
+        LOGGER.info(
+            "Selecting today's date in calendar: %s, %s %s%s, %s",
+            today_info["weekday"],
+            today_info["month"],
+            today_info["day"],
+            today_info["suffix"],
+            today_info["year"],
+        )
+        target_day.click()
+        self.pause("after selecting today's date")
+
+    def _sign_signature_pad(self) -> None:
+        """Draw a signature stroke inside the Signature pad canvas."""
+        pad = self.page.get_by_label("Signature pad").last
+        self._wait_locator_ready(pad)
+        pad.scroll_into_view_if_needed()
+        box = pad.bounding_box()
+        assert box is not None, "Signature pad bounding box was not available."
+
+        x0 = box["x"] + box["width"] * 0.15
+        y0 = box["y"] + box["height"] * 0.65
+        x1 = box["x"] + box["width"] * 0.40
+        y1 = box["y"] + box["height"] * 0.35
+        x2 = box["x"] + box["width"] * 0.65
+        y2 = box["y"] + box["height"] * 0.65
+        x3 = box["x"] + box["width"] * 0.85
+        y3 = box["y"] + box["height"] * 0.40
+
+        LOGGER.info("Signing offer letter Signature pad")
+        self.page.mouse.move(x0, y0)
+        self.page.mouse.down()
+        self.page.mouse.move(x1, y1, steps=6)
+        self.page.mouse.move(x2, y2, steps=6)
+        self.page.mouse.move(x3, y3, steps=6)
+        self.page.mouse.up()
+        self.pause("after signing offer letter")
+
+    def review_and_accept_offer_letter(self, details: OfferReviewDetails) -> None:
+        """Open Review Offer Letter, populate offer details + today's date, sign, and accept."""
+        LOGGER.info("Step 9b: Reviewing and accepting Offer Letter")
+        self._click_and_wait_for_locator(
+            "Review Offer Letter",
+            self.page.get_by_role("textbox", name="Offer Title").last,
+            is_stage_transition=True,
+        )
+
+        self._fill_textbox("Offer Title", details.offer_title)
+        self._select_today_in_calendar()
+        self._fill_textbox("Probationary Weeks", details.probationary_weeks)
+        self._fill_textbox("Hourly Rate", details.hourly_rate)
+        self._fill_textbox("Night Differential Rate", details.night_differential_rate)
+        self._fill_textbox("Rice Allowance Amount", details.rice_allowance_amount)
+        self._fill_textbox("Meal Allowance Amount", details.meal_allowance_amount)
+        self._fill_textbox(
+            "Program Complexity Allowance",
+            details.program_complexity_allowance,
+        )
+        self._sign_signature_pad()
+
+        self._click_and_wait_for_locator(
+            "Accept Offer",
+            self.page.get_by_role("button", name="Workday").last,
             is_stage_transition=True,
         )
 

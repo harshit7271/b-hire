@@ -85,6 +85,19 @@ class OfferAddress:
 
 
 @dataclass(frozen=True)
+class OfferReviewDetails:
+    """Offer letter review compensation and terms details."""
+
+    offer_title: str = "Testing"
+    probationary_weeks: str = "1"
+    hourly_rate: str = "454"
+    night_differential_rate: str = "63"
+    rice_allowance_amount: str = "65"
+    meal_allowance_amount: str = "65"
+    program_complexity_allowance: str = "6352"
+
+
+@dataclass(frozen=True)
 class UploadAssets:
     """File paths used across application, background check, orientation, and onboarding."""
 

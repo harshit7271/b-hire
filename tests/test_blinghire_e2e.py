@@ -9,6 +9,7 @@ from config.settings import (
     AppConfig,
     CandidateProfile,
     OfferAddress,
+    OfferReviewDetails,
     PreScreeningData,
     UploadAssets,
 )
@@ -44,6 +45,7 @@ def test_full_candidate_onboarding_journey(
       7. AI Interview inside iframe (camera/mic simulated)
       8. Interview scheduling
       9. Offer letter address submission
+     9b. Review Offer Letter, dynamic today date, signature & Accept Offer
      10. Workday background check uploads & FAQ modal check
      11. New orientation document uploads
      12. Onboarding experience document uploads
@@ -59,6 +61,7 @@ def test_full_candidate_onboarding_journey(
     profile = CandidateProfile()
     pre_screening = PreScreeningData()
     offer_address = OfferAddress()
+    offer_review = OfferReviewDetails()
 
     LOGGER.info(
         "Starting BlingHire E2E journey (step_wait=%.1fs, stage_wait=%.1fs, transition_timeout=%dms)",
@@ -107,6 +110,9 @@ def test_full_candidate_onboarding_journey(
 
     # 9. Offer letter details
     blinghire.submit_offer_letter_details(offer_address)
+
+    # 9b. Review and accept offer letter (dynamic today date + signature)
+    blinghire.review_and_accept_offer_letter(offer_review)
 
     # 10. Workday / Background check & FAQ modal verification
     blinghire.complete_workday_background_check(

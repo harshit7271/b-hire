@@ -8,4 +8,5 @@ artifacts/
 test-results/
 playwright-report/
 recorded_flow.py
+recorded_offer_letter*.py
 documents/
